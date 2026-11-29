@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Check today's petrol and diesel prices by state and city in India.">
+
+    <title>FuelTrack India - Petrol and diesel prices by city</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <header class="navbar">
+        <a class="logo" href="#">
+            <span class="logo-icon" aria-hidden="true">⛽</span>
+            <span>FuelTrack <span class="india">India</span></span>
+        </a>
+
+        <nav class="nav-links" aria-label="Main">
+            <a href="#">Home</a>
+            <a href="#tracker">Fuel prices</a>
+            <a href="#about">How it works</a>
+        </nav>
+    </header>
+
+    <main>
+
+        <!-- Hero: headline on the left, price finder on the right -->
+        <section class="hero">
+
+            <div class="hero-copy">
+                <h1>Today's petrol and diesel prices, city by city</h1>
+                <p>Pick your state, type your city and see what a litre costs before you reach the pump.</p>
+            </div>
+
+            <div class="tracker-card" id="tracker">
+
+                <div class="tracker-header">
+                    <h2>Check fuel prices</h2>
+                    <p>Choose a state, then start typing your city.</p>
+                </div>
+
+                <div class="form-group">
+                    <label for="state">State</label>
+                    <select id="state">
+                        <option value="">Loading states...</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="city">City</label>
+                    <input
+                        type="text"
+                        id="city"
+                        list="citySuggestions"
+                        placeholder="Select a state first"
+                        autocomplete="off"
+                        disabled
+                    >
+                    <datalist id="citySuggestions"></datalist>
+                </div>
+
+                <button id="priceButton" type="button" disabled>
+                    Check fuel price
+                </button>
+
+                <div id="result" aria-live="polite"></div>
+
+            </div>
+
+        </section>
+
+
+        <!-- How it works: a real sequence, so numbered -->
+        <section class="how" id="about">
+
+            <h2>How it works</h2>
+
+            <ol class="steps">
+                <li>
+                    <span class="step-no">1</span>
+                    <div>
+                        <h3>Choose your state</h3>
+                        <p>The city search only looks inside the state you pick, so similar names don't get mixed up.</p>
+                    </div>
+                </li>
+                <li>
+                    <span class="step-no">2</span>
+                    <div>
+                        <h3>Type your city</h3>
+                        <p>Suggestions appear as you type. Pick one, or enter the full name yourself.</p>
+                    </div>
+                </li>
+                <li>
+                    <span class="step-no">3</span>
+                    <div>
+                        <h3>Read the price</h3>
+                        <p>We match your city to its district and show that district's petrol and diesel rate per litre.</p>
+                    </div>
+                </li>
+            </ol>
+
+        </section>
+
+    </main>
+
+
+    <footer>
+        <div class="footer-brand">FuelTrack <span class="india">India</span></div>
+        <p>Prices are indicative and can differ slightly at the pump.</p>
+        <p class="footer-bottom">© 2026 FuelTrack India</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+
+</body>
+
+</html>
