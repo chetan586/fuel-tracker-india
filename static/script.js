@@ -1,14 +1,22 @@
+// =========================================
+// 1. HTML ELEMENTS
+// =========================================
+
 const stateSelect = document.getElementById("state");
 const citySelect = document.getElementById("city");
-const citySuggestions = document.getElementById("citySuggestions");
+const otherCityInput = document.getElementById("otherCity");
 const result = document.getElementById("result");
 const priceButton = document.getElementById("priceButton");
 
-let suggestionTimer;
-let suggestionRequest = null;
+let allCities = [];
+
+const OTHER_CITY_VALUE = "__other__";
 
 
-// 1. Load States
+// =========================================
+// 2. LOAD STATES
+// =========================================
+
 async function loadStates() {
 
     try {
@@ -21,7 +29,8 @@ async function loadStates() {
 
         const states = await response.json();
 
-        stateSelect.innerHTML = '<option value="">Select state</option>';
+        stateSelect.innerHTML =
+            '<option value="">Select state</option>';
 
         states.forEach(state => {
 
@@ -40,173 +49,234 @@ async function loadStates() {
 
         stateSelect.innerHTML =
             '<option value="">Failed to load states</option>';
+
     }
+
 }
 
 
-// 2. Enable City Input When State Is Selected
-stateSelect.addEventListener("change", function () {
+// =========================================
+// 3. LOAD ALL CITIES
+// =========================================
 
-    citySelect.value = "";
+async function loadAllCities() {
 
-    citySelect.disabled = !stateSelect.value;
+    try {
 
-    citySelect.placeholder = stateSelect.value
-        ? "Type your city name"
-        : "Select a state first";
+        const response = await fetch("/api/cities");
 
-    citySuggestions.innerHTML = "";
+        if (!response.ok) {
+            throw new Error("Unable to load cities");
+        }
+
+        const cities = await response.json();
+
+        allCities = Array.isArray(cities) ? cities : [];
+
+        console.log("Cities loaded:", allCities.length);
+
+    } catch (error) {
+
+        console.error("City loading error:", error);
+
+        allCities = [];
+
+    }
+
+}
+
+
+// =========================================
+// 4. POPULATE CITIES BASED ON STATE
+// =========================================
+
+function loadCitiesForSelectedState() {
+
+    const selectedState =
+        stateSelect.options[stateSelect.selectedIndex]?.text.trim();
+
+    citySelect.innerHTML = "";
+
+    otherCityInput.value = "";
+    otherCityInput.style.display = "none";
 
     priceButton.disabled = true;
 
     result.innerHTML = "";
 
-    if (suggestionRequest) {
-        suggestionRequest.abort();
-        suggestionRequest = null;
-    }
+    if (!stateSelect.value) {
 
-    clearTimeout(suggestionTimer);
+        citySelect.innerHTML =
+            '<option value="">Select a state first</option>';
 
-});
-
-
-// 3. Get City Suggestions
-async function loadCitySuggestions() {
-
-    const query = citySelect.value.trim();
-
-    const state = stateSelect.options[
-        stateSelect.selectedIndex
-    ]?.text;
-
-    // Clear suggestions if fewer than 2 letters
-    if (query.length < 2 || !stateSelect.value) {
-
-        citySuggestions.innerHTML = "";
+        citySelect.disabled = true;
 
         return;
     }
 
-    // Cancel previous request
-    if (suggestionRequest) {
-        suggestionRequest.abort();
-    }
+    citySelect.disabled = false;
 
-    suggestionRequest = new AbortController();
+    const filteredCities = allCities.filter(city => {
 
-    try {
+        return city.state?.trim().toLowerCase() ===
+            selectedState.toLowerCase();
 
-        const response = await fetch(
-            `/api/location-suggestions?query=${encodeURIComponent(query)}&state=${encodeURIComponent(state)}`,
-            {
-                signal: suggestionRequest.signal
-            }
-        );
+    });
 
-        if (!response.ok) {
-            throw new Error("Unable to load suggestions");
-        }
+    const defaultOption = document.createElement("option");
 
-        const locations = await response.json();
+    defaultOption.value = "";
+    defaultOption.textContent = filteredCities.length
+        ? "Select your city"
+        : "No cities available - choose Other City";
 
-        // Ignore results if input changed while fetching
-        if (citySelect.value.trim() !== query) {
-            return;
-        }
+    citySelect.appendChild(defaultOption);
 
-        citySuggestions.innerHTML = "";
 
-        locations.forEach(location => {
+    // Add cities belonging to the selected state
 
-            const option = document.createElement("option");
+    filteredCities.forEach(city => {
 
-            option.value = location.name;
+        const option = document.createElement("option");
 
-            citySuggestions.appendChild(option);
+        option.value = city.name;
+        option.textContent = city.name;
 
-        });
+        citySelect.appendChild(option);
 
-    } catch (error) {
+    });
 
-        if (error.name !== "AbortError") {
 
-            console.error("Suggestion error:", error);
+    // Add Other City option
 
-        }
+    const otherOption = document.createElement("option");
 
-    }
+    otherOption.value = OTHER_CITY_VALUE;
+    otherOption.textContent = "Other City";
+
+    citySelect.appendChild(otherOption);
+
 }
 
 
-// 4. City Input Event
-citySelect.addEventListener("input", function () {
+// =========================================
+// 5. STATE CHANGE EVENT
+// =========================================
 
-    const query = citySelect.value.trim();
+stateSelect.addEventListener("change", function () {
 
-    priceButton.disabled =
-        !query || !stateSelect.value;
-
-    result.innerHTML = "";
-
-    clearTimeout(suggestionTimer);
-
-    if (query.length < 2) {
-
-        citySuggestions.innerHTML = "";
-
-        if (suggestionRequest) {
-            suggestionRequest.abort();
-            suggestionRequest = null;
-        }
-
-        return;
-    }
-
-    // Wait 300ms before requesting suggestions
-    suggestionTimer = setTimeout(
-        loadCitySuggestions,
-        300
-    );
+    loadCitiesForSelectedState();
 
 });
 
 
-// 5. Build one pump-style price card
+// =========================================
+// 6. CITY CHANGE EVENT
+// =========================================
+
+citySelect.addEventListener("change", function () {
+
+    result.innerHTML = "";
+
+    otherCityInput.value = "";
+    otherCityInput.style.display = "none";
+
+    if (citySelect.value === OTHER_CITY_VALUE) {
+
+        otherCityInput.style.display = "block";
+
+        priceButton.disabled = true;
+
+        otherCityInput.focus();
+
+        return;
+    }
+
+    priceButton.disabled =
+        !citySelect.value || !stateSelect.value;
+
+});
+
+
+// =========================================
+// 7. MANUAL CITY INPUT EVENT
+// =========================================
+
+otherCityInput.addEventListener("input", function () {
+
+    const city = otherCityInput.value.trim();
+
+    priceButton.disabled =
+        !city || !stateSelect.value;
+
+    result.innerHTML = "";
+
+});
+
+
+// =========================================
+// 8. BUILD PRICE CARD
+// =========================================
+
 function priceCard(label, className, item) {
 
-    const hasPrice = item && item.price !== undefined && item.price !== null;
+    const hasPrice =
+        item &&
+        item.price !== undefined &&
+        item.price !== null;
 
-    // Remove a leading rupee sign if the API already includes one
     const amount = hasPrice
         ? String(item.price).replace(/^\s*₹\s*/, "")
         : "";
 
     return `
         <div class="price-card ${className}">
+
             <h3>${label}</h3>
+
             ${hasPrice
                 ? `<p class="price">₹${escapeHTML(amount)}</p>
                    <p class="unit">per litre</p>`
                 : `<p class="price unavailable">Not available</p>`}
+
         </div>
     `;
+
 }
 
 
-// 6. Get Petrol and Diesel Prices
+// =========================================
+// 9. GET SELECTED CITY
+// =========================================
+
+function getSelectedCity() {
+
+    if (citySelect.value === OTHER_CITY_VALUE) {
+
+        return otherCityInput.value.trim();
+
+    }
+
+    return citySelect.value.trim();
+
+}
+
+
+// =========================================
+// 10. GET PETROL AND DIESEL PRICES
+// =========================================
+
 async function getPrice() {
 
-    const city = citySelect.value.trim();
+    const city = getSelectedCity();
 
-    const state = stateSelect.options[
-        stateSelect.selectedIndex
-    ].text;
+    const state =
+        stateSelect.options[stateSelect.selectedIndex]?.text;
 
     if (!city || !stateSelect.value) {
 
         result.innerHTML =
-            '<p class="status error">Select a state and enter a city.</p>';
+            '<p class="status error">Please select a state and city.</p>';
 
         return;
     }
@@ -234,19 +304,26 @@ async function getPrice() {
 
         result.innerHTML = `
 
-            <h3 class="result-head">${escapeHTML(data.city)}</h3>
+            <h3 class="result-head">
+                ${escapeHTML(data.city)}
+            </h3>
 
             <p class="result-meta">
-                ${escapeHTML(data.district)} district, ${escapeHTML(data.state)}
+                ${escapeHTML(data.district)} district,
+                ${escapeHTML(data.state)}
             </p>
 
             <div class="price-grid">
+
                 ${priceCard("Petrol", "petrol", data.petrol)}
+
                 ${priceCard("Diesel", "diesel", data.diesel)}
+
             </div>
 
             <p class="price-note">
-                Prices are based on the ${escapeHTML(data.district)} district rate.
+                Prices are based on the
+                ${escapeHTML(data.district)} district rate.
             </p>
 
         `;
@@ -260,13 +337,18 @@ async function getPrice() {
 
     } finally {
 
-        priceButton.disabled = false;
+        priceButton.disabled = !getSelectedCity() ||
+            !stateSelect.value;
 
     }
+
 }
 
 
-// 7. Prevent HTML Injection
+// =========================================
+// 11. PREVENT HTML INJECTION
+// =========================================
+
 function escapeHTML(value) {
 
     return String(value).replace(/[&<>"']/g, character => ({
@@ -282,18 +364,48 @@ function escapeHTML(value) {
 }
 
 
-// 8. Button Event and Enter Key
+// =========================================
+// 12. BUTTON EVENT
+// =========================================
+
 priceButton.addEventListener("click", getPrice);
 
-citySelect.addEventListener("keydown", function (event) {
+
+// Enter key for manual city input
+
+otherCityInput.addEventListener("keydown", function (event) {
 
     if (event.key === "Enter" && !priceButton.disabled) {
+
         event.preventDefault();
+
         getPrice();
+
     }
 
 });
 
 
-// 9. Start Application
-loadStates();
+// =========================================
+// 13. START APPLICATION
+// =========================================
+
+async function initializeApp() {
+
+    await Promise.all([
+        loadStates(),
+        loadAllCities()
+    ]);
+
+    // If a state was selected while data was loading,
+    // populate its city list.
+
+    if (stateSelect.value) {
+
+        loadCitiesForSelectedState();
+
+    }
+
+}
+
+initializeApp();
